@@ -1,6 +1,7 @@
 
 interface ScoreboardProps {
   yards: number;
+  touchdowns: number;
   strikes: number;
   correctAnswers: number;
 }
@@ -8,6 +9,7 @@ interface ScoreboardProps {
 // Stat cards above the field
 export default function Scoreboard({
   yards,
+  touchdowns,
   strikes,
   correctAnswers,
 }: ScoreboardProps) {
@@ -21,7 +23,7 @@ export default function Scoreboard({
 
       <div className="score-card">
         <p className="score-label">TOUCHDOWNS</p>
-        <h2 className="score-value">{Math.floor(yards / 100)}</h2>
+        <h2 className="score-value">{touchdowns}</h2>
       </div>
 
       <div className="score-card">
