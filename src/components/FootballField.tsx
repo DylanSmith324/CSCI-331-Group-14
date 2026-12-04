@@ -2,26 +2,30 @@
 import FootballPlayer from "./FootballPlayer";
 
 interface FootballFieldProps {
-  yards: number;
+  ballOn: number;
   running: boolean;
 }
 
+// Has to match the 120px section width in globals.css
+const PIXELS_PER_YARD = 12;
+
+// Yard lines from our goal line (0) up to the opponent's 10 (90)
+const YARD_LINES = Array.from({ length: 10 }, (_, index) => index * 10);
+
+// "OWN 20", "50", "OPP 35" like a real broadcast
+function spotLabel(ballOn: number) {
+  if (ballOn >= 100) return "END ZONE";
+  if (ballOn === 50) return "50";
+  return ballOn < 50 ? `OWN ${ballOn}` : `OPP ${100 - ballOn}`;
+}
+
 export default function FootballField({
-  yards,
+  ballOn,
   running,
 }: FootballFieldProps) {
-  const pixelsPerYard = 12;
-  const offset = yards * pixelsPerYard;
-
-  // Only draw the 40 sections around the player. They're numbered
-  // from the start of the game so the field doesn't jump back after 100 yards.
-  const currentSection = Math.floor(yards / 10);
-  const firstSection = Math.max(0, currentSection - 10);
-
-  const sections = Array.from(
-    { length: 40 },
-    (_, index) => firstSection + index
-  );
+  // Slide the field so the ball's yard line sits under the player.
+  // The extra 10 yards is our end zone at the start of the track.
+  const offset = (ballOn + 10) * PIXELS_PER_YARD;
 
   return (
     <div className="field-container">
@@ -32,60 +36,48 @@ export default function FootballField({
 
       <div className="football-field">
 
-        {/* Slides left as you gain yards */}
+        {/* End zone, 100 yards of grass, end zone */}
         <div
           className="field-track"
-          style={{
-            transform: `translateX(-${offset}px)`,
-            width: "100%",
-          }}
+          style={{ transform: `translateX(-${offset}px)` }}
         >
-          {sections.map((section) => {
-            // Numbers go 10, 20 ... 50 ... 20, 10 like a real field
-            const position = section % 10;
-            const number =
-              Math.min(position, 10 - position) * 10;
+          <div className="end-zone end-zone-own" />
 
-            const touchdown = position === 0;
+          {YARD_LINES.map((yardLine) => {
+            // Numbers go 10, 20 ... 50 ... 20, 10 like a real field
+            const number = yardLine <= 50 ? yardLine : 100 - yardLine;
 
             return (
               <div
-                key={section}
+                key={yardLine}
                 className={`yard-section ${
-                  section % 2 === 0
-                    ? "grass-light"
-                    : "grass-dark"
-                } ${touchdown ? "touchdown-line" : ""}`}
-                style={{
-                  position: "absolute",
-                  left: section * 10 * pixelsPerYard,
-                }}
+                  (yardLine / 10) % 2 === 0 ? "grass-light" : "grass-dark"
+                } ${yardLine === 0 ? "goal-line" : ""}`}
               >
-                <span className="yard-number-top">
-                  {touchdown ? "TD" : number}
-                </span>
-
-                <span className="yard-number-bottom">
-                  {touchdown ? "TD" : number}
-                </span>
+                {yardLine > 0 && (
+                  <>
+                    <span className="yard-number-top">{number}</span>
+                    <span className="yard-number-bottom">{number}</span>
+                  </>
+                )}
 
                 <div className="hash-marks hash-top" />
                 <div className="hash-marks hash-bottom" />
               </div>
             );
           })}
-        </div>
 
-        <div className="sideline sideline-top" />
-        <div className="sideline sideline-bottom" />
+          <div className="end-zone end-zone-opp" />
+
+          <div className="sideline sideline-top" />
+          <div className="sideline sideline-bottom" />
+        </div>
 
         {/* Player stays put while the field moves */}
         <div className="player-position">
           <FootballPlayer running={running} />
 
-          <div className="player-yardage">
-            {yards} YDS
-          </div>
+          <div className="ball-spot">{spotLabel(ballOn)}</div>
         </div>
       </div>
 

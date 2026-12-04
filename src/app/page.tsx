@@ -7,9 +7,16 @@ import Scoreboard from "@/components/Scoreboard";
 import QuestionCard from "@/components/QuestionCard";
 import { questions } from "@/data/questions";
 
+// Every drive starts on our own 20. Their goal line is the 100.
+const DRIVE_START = 20;
+const GOAL_LINE = 100;
+
 export default function Home() {
   // Game state
   const [yards, setYards] = useState(0);
+  const [ballOn, setBallOn] = useState(DRIVE_START);
+  const [touchdowns, setTouchdowns] = useState(0);
+  const [drive, setDrive] = useState(1);
   const [strikes, setStrikes] = useState(0);
   const [correctAnswers, setCorrectAnswers] = useState(0);
   const [questionIndex, setQuestionIndex] = useState(0);
@@ -37,6 +44,13 @@ export default function Home() {
       }
     };
   }, []);
+
+  // Bumping the drive remounts the field (it's the key below),
+  // so it jumps back to the 20 instead of sliding there
+  function startNewDrive() {
+    setBallOn(DRIVE_START);
+    setDrive((previous) => previous + 1);
+  }
 
   function nextQuestion() {
     setQuestionIndex(
@@ -68,23 +82,24 @@ export default function Home() {
     );
 
     if (matchedAnswer) {
-      // Right answer: gain yards and start the run
+      // Right answer: full gain counts toward yards, then run
       const gain = matchedAnswer.yards;
-      const newYards = yards + gain;
+      const touchdown = ballOn + gain >= GOAL_LINE;
 
-      const previousTouchdowns = Math.floor(yards / 100);
-      const newTouchdowns = Math.floor(newYards / 100);
-
-      setYards(newYards);
+      setYards(yards + gain);
       setCorrectAnswers((previous) => previous + 1);
       setRunning(true);
 
-      if (newTouchdowns > previousTouchdowns) {
+      if (touchdown) {
+        // Run a few yards into the end zone, extra yards don't carry over
+        setBallOn(Math.min(ballOn + gain, GOAL_LINE + 5));
+        setTouchdowns((previous) => previous + 1);
         setFeedbackType("touchdown");
         setFeedback(
           `TOUCHDOWN! ${matchedAnswer.name} earns ${gain} yards!`
         );
       } else {
+        setBallOn(ballOn + gain);
         setFeedbackType("correct");
         setFeedback(
           `Correct! ${matchedAnswer.name} earns ${gain} yards!`
@@ -94,6 +109,12 @@ export default function Home() {
       // Wait out the 1.5s run before the next question
       timerRef.current = setTimeout(() => {
         setRunning(false);
+
+        // After a TD, new drive from the 20
+        if (touchdown) {
+          startNewDrive();
+        }
+
         nextQuestion();
         lockedRef.current = false;
       }, 1500);
@@ -127,6 +148,8 @@ export default function Home() {
     lockedRef.current = false;
 
     setYards(0);
+    setTouchdowns(0);
+    startNewDrive();
     setStrikes(0);
     setCorrectAnswers(0);
     setQuestionIndex(0);
@@ -154,38 +177,16 @@ export default function Home() {
 
       <Scoreboard
         yards={yards}
+        touchdowns={touchdowns}
         strikes={strikes}
         correctAnswers={correctAnswers}
       />
 
       <FootballField
-        yards={yards}
+        key={`drive-${drive}`}
+        ballOn={ballOn}
         running={running}
       />
-
-      {/* Progress bar to the next touchdown */}
-      <div className="td-progress">
-
-        <div className="td-progress-labels">
-          <span className="td-progress-title">
-            Next Touchdown
-          </span>
-
-          <span className="td-progress-value">
-            {yards % 100} / 100 YDS
-          </span>
-        </div>
-
-        <div className="td-progress-track">
-          <div
-            className="td-progress-fill"
-            style={{
-              width: `${yards % 100}%`,
-            }}
-          />
-        </div>
-
-      </div>
 
       {feedback && (
         <div
@@ -238,7 +239,7 @@ export default function Home() {
               </p>
 
               <p className="final-stat-value">
-                {Math.floor(yards / 100)}
+                {touchdowns}
               </p>
             </div>
 
@@ -289,7 +290,8 @@ export default function Home() {
 
             <p className="step-text">
               Obscure players earn more yards.
-              Every 100 yards scores a touchdown.
+              Reach the end zone to score. Each drive
+              starts at your own 20.
             </p>
           </div>
 
