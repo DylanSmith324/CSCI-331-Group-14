@@ -13,9 +13,8 @@ export default function FootballField({
   const pixelsPerYard = 12;
   const offset = yards * pixelsPerYard;
 
-  // Render nearby yard sections as the player advances.
-  // Absolute section numbers prevent the field from
-  // jumping backward when crossing 100 yards.
+  // Only draw the 40 sections around the player. They're numbered
+  // from the start of the game so the field doesn't jump back after 100 yards.
   const currentSection = Math.floor(yards / 10);
   const firstSection = Math.max(0, currentSection - 10);
 
@@ -27,15 +26,13 @@ export default function FootballField({
   return (
     <div className="field-container">
 
-      {/* Stadium seating */}
       <div className="stadium-top">
         <span>DEEP ROUTE STADIUM</span>
       </div>
 
-      {/* Playing surface */}
       <div className="football-field">
 
-        {/* Endless scrolling field */}
+        {/* Slides left as you gain yards */}
         <div
           className="field-track"
           style={{
@@ -44,6 +41,7 @@ export default function FootballField({
           }}
         >
           {sections.map((section) => {
+            // Numbers go 10, 20 ... 50 ... 20, 10 like a real field
             const position = section % 10;
             const number =
               Math.min(position, 10 - position) * 10;
@@ -63,7 +61,6 @@ export default function FootballField({
                   left: section * 10 * pixelsPerYard,
                 }}
               >
-                {/* Yard line numbers */}
                 <span className="yard-number-top">
                   {touchdown ? "TD" : number}
                 </span>
@@ -72,7 +69,6 @@ export default function FootballField({
                   {touchdown ? "TD" : number}
                 </span>
 
-                {/* Field hash marks */}
                 <div className="hash-marks hash-top" />
                 <div className="hash-marks hash-bottom" />
               </div>
@@ -80,11 +76,10 @@ export default function FootballField({
           })}
         </div>
 
-        {/* Sidelines */}
         <div className="sideline sideline-top" />
         <div className="sideline sideline-bottom" />
 
-        {/* Football player */}
+        {/* Player stays put while the field moves */}
         <div className="player-position">
           <FootballPlayer running={running} />
 
@@ -94,7 +89,6 @@ export default function FootballField({
         </div>
       </div>
 
-      {/* Bottom stadium seating */}
       <div className="stadium-bottom" />
     </div>
   );
