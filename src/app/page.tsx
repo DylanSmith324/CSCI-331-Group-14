@@ -17,20 +17,19 @@ export default function Home() {
   const [running, setRunning] = useState(false);
   const [gameOver, setGameOver] = useState(false);
 
-  // Answer feedback
+  // Message shown after each answer
   const [feedback, setFeedback] = useState("");
   const [feedbackType, setFeedbackType] = useState<
     "correct" | "incorrect" | "touchdown" | ""
   >("");
 
-  // Animation timer
+  // Run animation timer, plus a lock so a double submit only counts once
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lockedRef = useRef(false);
 
-  // Current trivia question
   const currentQuestion = questions[questionIndex];
 
-  // Clean up animation timer when leaving the page.
+  // Kill the timer if the page unmounts
   useEffect(() => {
     return () => {
       if (timerRef.current) {
@@ -39,7 +38,6 @@ export default function Home() {
     };
   }, []);
 
-  // Advance to the next question.
   function nextQuestion() {
     setQuestionIndex(
       (previous) => (previous + 1) % questions.length
@@ -48,7 +46,7 @@ export default function Home() {
     setQuestionNumber((previous) => previous + 1);
   }
 
-  // Normalize names for answer comparison.
+  // Ignore case, punctuation and extra spaces when matching names
   function normalizeName(name: string) {
     return name
       .toLowerCase()
@@ -57,7 +55,7 @@ export default function Home() {
       .trim();
   }
 
-  // Validate the submitted answer.
+  // Check the answer and update the score
   function handleAnswer(answer: string) {
     if (running || gameOver || lockedRef.current) return;
 
@@ -70,7 +68,7 @@ export default function Home() {
     );
 
     if (matchedAnswer) {
-      // Correct answer
+      // Right answer: gain yards and start the run
       const gain = matchedAnswer.yards;
       const newYards = yards + gain;
 
@@ -81,7 +79,6 @@ export default function Home() {
       setCorrectAnswers((previous) => previous + 1);
       setRunning(true);
 
-      // Check whether the player scored a touchdown.
       if (newTouchdowns > previousTouchdowns) {
         setFeedbackType("touchdown");
         setFeedback(
@@ -94,7 +91,7 @@ export default function Home() {
         );
       }
 
-      // Wait for the running animation to finish.
+      // Wait out the 1.5s run before the next question
       timerRef.current = setTimeout(() => {
         setRunning(false);
         nextQuestion();
@@ -102,7 +99,7 @@ export default function Home() {
       }, 1500);
 
     } else {
-      // Incorrect answer
+      // Wrong answer: add a strike
       const newStrikes = strikes + 1;
 
       setStrikes(newStrikes);
@@ -112,7 +109,7 @@ export default function Home() {
         `Incorrect! "${answer}" was not a valid answer.`
       );
 
-      // Three strikes ends the game.
+      // 3 strikes and you're out
       if (newStrikes >= 3) {
         setGameOver(true);
       } else {
@@ -122,7 +119,6 @@ export default function Home() {
     }
   }
 
-  // Restart the game.
   function resetGame() {
     if (timerRef.current) {
       clearTimeout(timerRef.current);
@@ -142,50 +138,47 @@ export default function Home() {
   }
 
   return (
-    <main className="min-h-screen max-w-5xl mx-auto p-4 sm:p-6">
+    <main className="game-page">
 
-      {/* Website header */}
-      <header className="text-center mb-8">
+      <header className="game-header">
 
-        <h1 className="text-5xl sm:text-6xl font-black tracking-tight">
-          DEEP<span className="text-green-500">ROUTE</span>
+        <h1 className="game-title">
+          DEEP<span className="game-title-accent">ROUTE</span>
         </h1>
 
-        <p className="text-slate-400 mt-2">
+        <p className="game-tagline">
           How far can your football knowledge take you?
         </p>
 
       </header>
 
-      {/* Game scoreboard */}
       <Scoreboard
         yards={yards}
         strikes={strikes}
         correctAnswers={correctAnswers}
       />
 
-      {/* Football field */}
       <FootballField
         yards={yards}
         running={running}
       />
 
-      {/* Progress toward the next touchdown */}
-      <div className="mt-4">
+      {/* Progress bar to the next touchdown */}
+      <div className="td-progress">
 
-        <div className="flex justify-between text-sm mb-2">
-          <span className="text-slate-400">
+        <div className="td-progress-labels">
+          <span className="td-progress-title">
             Next Touchdown
           </span>
 
-          <span className="font-bold text-green-400">
+          <span className="td-progress-value">
             {yards % 100} / 100 YDS
           </span>
         </div>
 
-        <div className="w-full h-3 bg-slate-800 rounded-full overflow-hidden">
+        <div className="td-progress-track">
           <div
-            className="h-full bg-green-500 rounded-full transition-all duration-700"
+            className="td-progress-fill"
             style={{
               width: `${yards % 100}%`,
             }}
@@ -194,23 +187,16 @@ export default function Home() {
 
       </div>
 
-      {/* Answer feedback */}
       {feedback && (
         <div
           role="status"
-          className={`mt-5 p-4 rounded-xl text-center font-bold ${
-            feedbackType === "correct"
-              ? "bg-green-950 border border-green-600 text-green-400"
-              : feedbackType === "touchdown"
-              ? "bg-yellow-950 border border-yellow-500 text-yellow-400"
-              : "bg-red-950 border border-red-600 text-red-400"
-          }`}
+          className={`feedback feedback-${feedbackType}`}
         >
           {feedback}
         </div>
       )}
 
-      {/* Active game */}
+      {/* Show the question while playing, game over screen after */}
       {!gameOver && (
         <QuestionCard
           key={questionNumber}
@@ -221,48 +207,47 @@ export default function Home() {
         />
       )}
 
-      {/* Game-over screen */}
       {gameOver && (
-        <section className="bg-slate-800 rounded-xl p-8 mt-6 text-center">
+        <section className="game-over">
 
-          <p className="text-red-400 font-bold tracking-widest">
+          <p className="game-over-label">
             THREE STRIKES
           </p>
 
-          <h2 className="text-5xl font-black mt-2 mb-3">
+          <h2 className="game-over-title">
             GAME OVER
           </h2>
 
-          <p className="text-slate-400">
+          <p className="muted-text">
             Your final drive
           </p>
 
-          <h3 className="text-7xl font-black text-green-400 mt-3">
+          <h3 className="final-score">
             {yards}
           </h3>
 
-          <p className="text-slate-400 font-bold">
+          <p className="final-score-label">
             TOTAL YARDS
           </p>
 
-          <div className="grid grid-cols-2 gap-4 mt-6">
+          <div className="final-stats">
 
-            <div className="bg-slate-900 rounded-lg p-4">
-              <p className="text-slate-400 text-sm">
+            <div className="final-stat">
+              <p className="final-stat-label">
                 TOUCHDOWNS
               </p>
 
-              <p className="text-3xl font-black">
+              <p className="final-stat-value">
                 {Math.floor(yards / 100)}
               </p>
             </div>
 
-            <div className="bg-slate-900 rounded-lg p-4">
-              <p className="text-slate-400 text-sm">
+            <div className="final-stat">
+              <p className="final-stat-label">
                 CORRECT ANSWERS
               </p>
 
-              <p className="text-3xl font-black">
+              <p className="final-stat-value">
                 {correctAnswers}
               </p>
             </div>
@@ -271,7 +256,7 @@ export default function Home() {
 
           <button
             onClick={resetGame}
-            className="w-full mt-6 bg-green-600 hover:bg-green-500 rounded-lg p-4 font-bold text-xl"
+            className="play-again-button"
           >
             Play Again
           </button>
@@ -279,42 +264,41 @@ export default function Home() {
         </section>
       )}
 
-      {/* Game instructions */}
-      <section className="mt-8 bg-slate-800/50 rounded-xl p-5">
+      <section className="how-to-play">
 
-        <h2 className="font-bold mb-3">
+        <h2 className="how-to-play-title">
           How to Play
         </h2>
 
-        <div className="grid sm:grid-cols-3 gap-4 text-sm">
+        <div className="how-to-play-steps">
 
           <div>
-            <p className="font-bold text-green-400">
+            <p className="step-title">
               01. Answer
             </p>
 
-            <p className="text-slate-400 mt-1">
+            <p className="step-text">
               Name an NFL player who fits the question.
             </p>
           </div>
 
           <div>
-            <p className="font-bold text-green-400">
+            <p className="step-title">
               02. Advance
             </p>
 
-            <p className="text-slate-400 mt-1">
+            <p className="step-text">
               Obscure players earn more yards.
               Every 100 yards scores a touchdown.
             </p>
           </div>
 
           <div>
-            <p className="font-bold text-green-400">
+            <p className="step-title">
               03. Survive
             </p>
 
-            <p className="text-slate-400 mt-1">
+            <p className="step-text">
               Keep answering questions until you
               receive three strikes.
             </p>
@@ -324,8 +308,7 @@ export default function Home() {
 
       </section>
 
-      {/* Footer */}
-      <footer className="text-center text-slate-500 mt-8 text-sm">
+      <footer className="game-footer">
         CSCI 331 Final Project | Group 14
       </footer>
 

@@ -1,26 +1,69 @@
+/* DeepRoute styles. Base stuff first, then the game UI, then the field. */
 
-@import "tailwindcss";
-
-/* ==============================
-   Global website styling
-   ============================== */
-
+/* Colors */
 :root {
   --background: #0b111b;
   --foreground: #f8fafc;
-  --accent: #22c55e;
-  --panel: #182230;
+
+  --panel: #1d293d;
+  --panel-dark: #0f172b;
+  --panel-tint: rgba(29, 41, 61, 0.5);
+  --border: #45556c;
+  --border-soft: #314158;
+
+  --text-muted: #90a1b9;
+  --text-faint: #62748e;
+
+  --accent: #00c950;
+  --accent-light: #05df72;
+  --accent-dark: #00a63e;
+  --danger: #fb2c36;
+  --danger-light: #ff6467;
 }
 
-* {
+/* Reset browser defaults so we control all the spacing */
+*,
+*::before,
+*::after {
   box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  height: 100%;
+  line-height: 1.5;
 }
 
 body {
-  margin: 0;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2,
+h3 {
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+svg {
+  display: block;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
 }
 
 button {
@@ -32,10 +75,382 @@ button:disabled {
   opacity: 0.5;
 }
 
-/* ==============================
-   Stadium
-   ============================== */
+/* Page layout, header and footer */
+.game-page {
+  min-height: 100vh;
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
 
+.game-header {
+  text-align: center;
+  margin-bottom: 2rem;
+}
+
+.game-title {
+  font-size: 3rem;
+  line-height: 1;
+  font-weight: 900;
+  letter-spacing: -0.025em;
+}
+
+.game-title-accent {
+  color: var(--accent);
+}
+
+.game-tagline {
+  margin-top: 0.5rem;
+  color: var(--text-muted);
+}
+
+.game-footer {
+  margin-top: 2rem;
+  text-align: center;
+  color: var(--text-faint);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+/* Scoreboard cards */
+.scoreboard {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.score-card {
+  background: var(--panel);
+  border-radius: 0.75rem;
+  padding: 1rem;
+  text-align: center;
+}
+
+.score-label {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 700;
+}
+
+.score-value {
+  font-size: 1.875rem;
+  line-height: 2.25rem;
+  font-weight: 900;
+}
+
+.score-value-accent {
+  color: var(--accent-light);
+}
+
+.strikes {
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.strike-mark {
+  font-size: 1.875rem;
+  line-height: 2.25rem;
+  font-weight: 900;
+  color: var(--border);
+}
+
+/* has to stay below .strike-mark to win */
+.strike-mark-active {
+  color: var(--danger);
+}
+
+/* Progress bar to the next touchdown */
+.td-progress {
+  margin-top: 1rem;
+}
+
+.td-progress-labels {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.td-progress-title {
+  color: var(--text-muted);
+}
+
+.td-progress-value {
+  color: var(--accent-light);
+  font-weight: 700;
+}
+
+.td-progress-track {
+  width: 100%;
+  height: 0.75rem;
+  background: var(--panel);
+  border-radius: 9999px;
+  overflow: hidden;
+}
+
+.td-progress-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 9999px;
+  transition: width 0.7s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Correct / touchdown / wrong message */
+.feedback {
+  margin-top: 1.25rem;
+  padding: 1rem;
+  border: 1px solid;
+  border-radius: 0.75rem;
+  text-align: center;
+  font-weight: 700;
+}
+
+.feedback-correct {
+  background: #032e15;
+  border-color: var(--accent-dark);
+  color: var(--accent-light);
+}
+
+.feedback-touchdown {
+  background: #432004;
+  border-color: #f0b100;
+  color: #fdc700;
+}
+
+.feedback-incorrect {
+  background: #460809;
+  border-color: #e7000b;
+  color: var(--danger-light);
+}
+
+/* Question card and the player search dropdown */
+.question-card {
+  margin-top: 1.5rem;
+  padding: 1.5rem;
+  background: var(--panel);
+  border-radius: 0.75rem;
+}
+
+.question-number {
+  margin-bottom: 0.5rem;
+  color: var(--accent-light);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 700;
+}
+
+.question-prompt {
+  margin-bottom: 0.5rem;
+  font-size: 1.5rem;
+  line-height: 2rem;
+  font-weight: 700;
+}
+
+.question-hint {
+  margin-bottom: 1.25rem;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.autocomplete {
+  position: relative;
+}
+
+.answer-input {
+  width: 100%;
+  padding: 1rem;
+  background: var(--panel-dark);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  color: #ffffff;
+  outline: none;
+}
+
+.answer-input::placeholder {
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.answer-input:focus {
+  border-color: var(--accent);
+}
+
+.suggestions {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  margin-top: 0.25rem;
+  background: var(--panel-dark);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  overflow: hidden;
+}
+
+.suggestion-item {
+  display: block;
+  width: 100%;
+  padding: 0.75rem 1rem;
+  text-align: left;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.suggestion-item:last-child {
+  border-bottom: 0;
+}
+
+.suggestion-item:hover {
+  background: var(--border-soft);
+}
+
+/* Big green buttons (submit + play again) */
+.submit-button,
+.play-again-button {
+  width: 100%;
+  padding: 1rem;
+  background: var(--accent-dark);
+  border-radius: 0.5rem;
+  font-weight: 700;
+}
+
+.submit-button:hover:not(:disabled),
+.play-again-button:hover {
+  background: var(--accent);
+}
+
+.submit-button {
+  margin-top: 1rem;
+  font-size: 1.125rem;
+  line-height: 1.75rem;
+}
+
+/* Game over screen */
+.game-over {
+  margin-top: 1.5rem;
+  padding: 2rem;
+  background: var(--panel);
+  border-radius: 0.75rem;
+  text-align: center;
+}
+
+.game-over-label {
+  color: var(--danger-light);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.game-over-title {
+  margin-top: 0.5rem;
+  margin-bottom: 0.75rem;
+  font-size: 3rem;
+  line-height: 1;
+  font-weight: 900;
+}
+
+.muted-text {
+  color: var(--text-muted);
+}
+
+.final-score {
+  margin-top: 0.75rem;
+  color: var(--accent-light);
+  font-size: 4.5rem;
+  line-height: 1;
+  font-weight: 900;
+}
+
+.final-score-label {
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.final-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.final-stat {
+  padding: 1rem;
+  background: var(--panel-dark);
+  border-radius: 0.5rem;
+}
+
+.final-stat-label {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.final-stat-value {
+  font-size: 1.875rem;
+  line-height: 2.25rem;
+  font-weight: 900;
+}
+
+.play-again-button {
+  margin-top: 1.5rem;
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+}
+
+/* How to play box */
+.how-to-play {
+  margin-top: 2rem;
+  padding: 1.25rem;
+  background: var(--panel-tint);
+  border-radius: 0.75rem;
+}
+
+.how-to-play-title {
+  margin-bottom: 0.75rem;
+  font-weight: 700;
+}
+
+.how-to-play-steps {
+  display: grid;
+  gap: 1rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.step-title {
+  color: var(--accent-light);
+  font-weight: 700;
+}
+
+.step-text {
+  margin-top: 0.25rem;
+  color: var(--text-muted);
+}
+
+/* Bigger screens: more columns, bigger title */
+@media (min-width: 640px) {
+  .game-page {
+    padding: 1.5rem;
+  }
+
+  .game-title {
+    font-size: 3.75rem;
+  }
+
+  .scoreboard {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .how-to-play-steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Stadium stands above and below the field */
 .field-container {
   width: 100%;
   overflow: hidden;
@@ -81,10 +496,7 @@ button:disabled {
   border-top: 5px solid #64748b;
 }
 
-/* ==============================
-   Football field
-   ============================== */
-
+/* The field. The track slides left as you gain yards. */
 .football-field {
   position: relative;
   width: 100%;
@@ -127,16 +539,11 @@ button:disabled {
   background: #2b7038;
 }
 
-/* Touchdown marker */
-
 .touchdown-line {
   border-left: 5px solid #facc15;
 }
 
-/* ==============================
-   Yard line numbers
-   ============================== */
-
+/* Yard numbers (bottom row is flipped) */
 .yard-number-top,
 .yard-number-bottom {
   position: absolute;
@@ -155,10 +562,7 @@ button:disabled {
   transform: rotate(180deg);
 }
 
-/* ==============================
-   Field hash marks
-   ============================== */
-
+/* Hash marks */
 .hash-marks {
   position: absolute;
   left: 0;
@@ -181,10 +585,7 @@ button:disabled {
   bottom: 35%;
 }
 
-/* ==============================
-   Sidelines
-   ============================== */
-
+/* Sidelines */
 .sideline {
   position: absolute;
   left: 0;
@@ -202,10 +603,7 @@ button:disabled {
   bottom: 8px;
 }
 
-/* ==============================
-   Football player
-   ============================== */
-
+/* Player and the yardage tag under them */
 .player-position {
   position: absolute;
   left: 25%;
@@ -235,10 +633,7 @@ button:disabled {
   white-space: nowrap;
 }
 
-/* ==============================
-   Running animations
-   ============================== */
-
+/* Running animation: bounce + swinging legs */
 .football-player.running {
   animation: player-bounce 0.25s infinite alternate;
 }
@@ -287,10 +682,7 @@ button:disabled {
   }
 }
 
-/* ==============================
-   Mobile responsiveness
-   ============================== */
-
+/* Phones: shorter field, smaller player */
 @media (max-width: 600px) {
   .football-field {
     height: 220px;
@@ -306,8 +698,7 @@ button:disabled {
   }
 }
 
-/* Accessibility: reduced motion */
-
+/* No animations if the user prefers reduced motion */
 @media (prefers-reduced-motion: reduce) {
   .field-track {
     transition: none;

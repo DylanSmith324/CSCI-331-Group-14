@@ -20,7 +20,7 @@ export default function QuestionCard({
   const [search, setSearch] = useState("");
   const [selectedPlayer, setSelectedPlayer] = useState("");
 
-  // Find matching players for autocomplete.
+  // Up to 6 name suggestions once you've typed 2+ letters
   const suggestions =
     search.trim().length >= 2 && !selectedPlayer
       ? players
@@ -32,13 +32,12 @@ export default function QuestionCard({
           .slice(0, 6)
       : [];
 
-  // Select a player from the search results.
   function selectPlayer(player: string) {
     setSearch(player);
     setSelectedPlayer(player);
   }
 
-  // Submit the selected or typed answer.
+  // Send the picked suggestion, or whatever was typed
   function submitAnswer() {
     if (!search.trim() || disabled) return;
 
@@ -49,33 +48,25 @@ export default function QuestionCard({
   }
 
   return (
-    <section className="bg-slate-800 rounded-xl p-6 mt-6">
+    <section className="question-card">
 
-      {/* Question number */}
-      <p className="text-green-400 text-sm font-bold mb-2">
-        QUESTION {questionNumber}
-      </p>
+      <p className="question-number">QUESTION {questionNumber}</p>
 
-      {/* Question */}
-      <h2 className="text-2xl font-bold mb-2">
-        {question.prompt}
-      </h2>
+      <h2 className="question-prompt">{question.prompt}</h2>
 
-      <p className="text-slate-400 text-sm mb-5">
+      <p className="question-hint">
         The more obscure your answer, the more yards
         you gain.
       </p>
 
-      {/* Answer form */}
       <form
         onSubmit={(event) => {
           event.preventDefault();
           submitAnswer();
         }}
       >
-        <div className="relative">
+        <div className="autocomplete">
 
-          {/* Player search */}
           <input
             type="text"
             value={search}
@@ -87,27 +78,19 @@ export default function QuestionCard({
               setSearch(event.target.value);
               setSelectedPlayer("");
             }}
-            className="w-full bg-slate-900 border
-                       border-slate-600 rounded-lg p-4
-                       text-white outline-none
-                       focus:border-green-500"
+            className="answer-input"
           />
 
-          {/* Autocomplete results */}
+          {/* Suggestions dropdown */}
           {suggestions.length > 0 && !disabled && (
-            <div className="absolute top-full left-0 right-0
-                            bg-slate-900 border border-slate-600
-                            rounded-lg mt-1 z-20 overflow-hidden">
+            <div className="suggestions">
 
               {suggestions.map((player) => (
                 <button
                   key={player}
                   type="button"
                   onClick={() => selectPlayer(player)}
-                  className="block w-full text-left px-4 py-3
-                             hover:bg-slate-700
-                             border-b border-slate-700
-                             last:border-b-0"
+                  className="suggestion-item"
                 >
                   {player}
                 </button>
@@ -118,13 +101,10 @@ export default function QuestionCard({
 
         </div>
 
-        {/* Submit button */}
         <button
           type="submit"
           disabled={disabled || !search.trim()}
-          className="w-full mt-4 bg-green-600
-                     hover:bg-green-500 rounded-lg
-                     p-4 font-bold text-lg"
+          className="submit-button"
         >
           {disabled ? "Running..." : "Submit Answer"}
         </button>

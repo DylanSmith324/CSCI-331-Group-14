@@ -3,6 +3,7 @@ interface FootballPlayerProps {
   running: boolean;
 }
 
+// The runner, drawn in SVG. Later shapes draw on top of earlier ones.
 export default function FootballPlayer({
   running,
 }: FootballPlayerProps) {
@@ -25,7 +26,7 @@ export default function FootballPlayer({
           opacity="0.25"
         />
 
-        {/* Back leg */}
+        {/* Legs (these swing when running) */}
         <g className="player-leg-back">
           <path
             d="M35 60 L22 76 L13 85"
@@ -44,7 +45,6 @@ export default function FootballPlayer({
           />
         </g>
 
-        {/* Front leg */}
         <g className="player-leg-front">
           <path
             d="M43 60 L56 76 L65 85"
@@ -72,7 +72,7 @@ export default function FootballPlayer({
           fill="none"
         />
 
-        {/* Jersey */}
+        {/* Jersey, shoulder pads and number */}
         <rect
           x="23"
           y="27"
@@ -82,7 +82,6 @@ export default function FootballPlayer({
           fill="#f97316"
         />
 
-        {/* Shoulder pads */}
         <rect
           x="17"
           y="27"
@@ -92,7 +91,6 @@ export default function FootballPlayer({
           fill="#ea580c"
         />
 
-        {/* Jersey number */}
         <text
           x="40"
           y="53"
@@ -104,7 +102,7 @@ export default function FootballPlayer({
           22
         </text>
 
-        {/* Helmet */}
+        {/* Helmet, stripe and face mask */}
         <rect
           x="25"
           y="4"
@@ -114,7 +112,6 @@ export default function FootballPlayer({
           fill="#172554"
         />
 
-        {/* Helmet stripe */}
         <rect
           x="38"
           y="4"
@@ -123,7 +120,6 @@ export default function FootballPlayer({
           fill="#ffffff"
         />
 
-        {/* Face mask */}
         <path
           d="M54 16 H66 V29 H54 M58 22 H66"
           stroke="#cbd5e1"
@@ -140,7 +136,7 @@ export default function FootballPlayer({
           fill="none"
         />
 
-        {/* Football */}
+        {/* Football and laces */}
         <ellipse
           cx="56"
           cy="48"
@@ -152,7 +148,6 @@ export default function FootballPlayer({
           strokeWidth="2"
         />
 
-        {/* Football laces */}
         <path
           d="M51 47 L60 43 M53 44 L55 49 M57 42 L59 47"
           stroke="#ffffff"
