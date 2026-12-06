@@ -438,21 +438,7 @@ button:disabled {
 }
 
 .stadium-top {
-  display: flex;
-  align-items: center;
-  justify-content: center;
   border-bottom: 5px solid #64748b;
-}
-
-.stadium-top span {
-  padding: 6px 20px;
-  background: #111827;
-  border: 1px solid #475569;
-  border-radius: 5px;
-  color: #ffffff;
-  font-size: 12px;
-  font-weight: bold;
-  letter-spacing: 4px;
 }
 
 .stadium-bottom {
@@ -504,7 +490,7 @@ button:disabled {
 
 /* End zones match the jersey */
 .end-zone {
-  background: #f97316;
+  background: #1c1c1c;
 }
 
 .end-zone-own {
@@ -615,13 +601,27 @@ button:disabled {
   animation: player-bounce 0.25s infinite alternate;
 }
 
+/* Limbs pivot at the hip/shoulder (svg coordinates) */
 .player-leg-front,
-.player-leg-back {
-  transform-box: fill-box;
-  transform-origin: top center;
+.player-leg-back,
+.player-arm-back {
+  transform-box: view-box;
 }
 
-.running .player-leg-front {
+.player-leg-front {
+  transform-origin: 43px 60px;
+}
+
+.player-leg-back {
+  transform-origin: 37px 60px;
+}
+
+.player-arm-back {
+  transform-origin: 36px 35px;
+}
+
+.running .player-leg-front,
+.running .player-arm-back {
   animation: run-front 0.3s infinite alternate;
 }
 
@@ -669,11 +669,6 @@ button:disabled {
   .football-player svg {
     transform: scale(0.8);
   }
-
-  .stadium-top span {
-    font-size: 9px;
-    letter-spacing: 2px;
-  }
 }
 
 /* No animations if the user prefers reduced motion */
@@ -684,7 +679,8 @@ button:disabled {
 
   .football-player.running,
   .running .player-leg-front,
-  .running .player-leg-back {
+  .running .player-leg-back,
+  .running .player-arm-back {
     animation: none;
   }
 }

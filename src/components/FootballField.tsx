@@ -30,9 +30,7 @@ export default function FootballField({
   return (
     <div className="field-container">
 
-      <div className="stadium-top">
-        <span>DEEP ROUTE STADIUM</span>
-      </div>
+      <div className="stadium-top" />
 
       <div className="football-field">
 
