@@ -2,16 +2,18 @@
 interface ScoreboardProps {
   yards: number;
   touchdowns: number;
-  strikes: number;
   correctAnswers: number;
+  questionNumber: number;
+  totalQuestions: number;
 }
 
 // Stat cards above the field
 export default function Scoreboard({
   yards,
   touchdowns,
-  strikes,
   correctAnswers,
+  questionNumber,
+  totalQuestions,
 }: ScoreboardProps) {
   return (
     <div className="scoreboard">
@@ -32,20 +34,10 @@ export default function Scoreboard({
       </div>
 
       <div className="score-card">
-        <p className="score-label">STRIKES</p>
-
-        <div className="strikes" aria-label={`${strikes} of 3 strikes`}>
-          {[0, 1, 2].map((index) => (
-            <span
-              key={index}
-              className={`strike-mark ${
-                index < strikes ? "strike-mark-active" : ""
-              }`}
-            >
-              X
-            </span>
-          ))}
-        </div>
+        <p className="score-label">QUESTION</p>
+        <h2 className="score-value">
+          {questionNumber}/{totalQuestions}
+        </h2>
       </div>
 
     </div>

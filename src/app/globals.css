@@ -144,25 +144,6 @@ button:disabled {
   color: var(--accent-light);
 }
 
-.strikes {
-  display: flex;
-  justify-content: center;
-  gap: 0.5rem;
-  margin-top: 0.25rem;
-}
-
-.strike-mark {
-  font-size: 1.875rem;
-  line-height: 2.25rem;
-  font-weight: 900;
-  color: var(--border);
-}
-
-/* has to stay below .strike-mark to win */
-.strike-mark-active {
-  color: var(--danger);
-}
-
 /* Correct / touchdown / wrong message */
 .feedback {
   margin-top: 1.25rem;

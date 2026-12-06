@@ -1,25 +1,52 @@
 
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { Suspense, use, useState, useEffect, useRef } from "react";
+import { browser } from "react-dom";
 import FootballField from "@/components/FootballField";
 import Scoreboard from "@/components/Scoreboard";
 import QuestionCard from "@/components/QuestionCard";
-import { questions } from "@/data/questions";
+import { questions, type Question } from "@/data/questions";
 
 // Every drive starts on our own 20. Their goal line is the 100.
 const DRIVE_START = 20;
 const GOAL_LINE = 100;
 
+// Every game is exactly this many questions, right or wrong
+const QUESTIONS_PER_GAME = 10;
+
+// Random 10 from the pool, no repeats
+function pickQuestions(): Question[] {
+  const pool = [...questions];
+
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+
+  return pool.slice(0, QUESTIONS_PER_GAME);
+}
+
+// The shuffle only happens in the browser, so the game skips the
+// server render (otherwise the two would pick different questions)
 export default function Home() {
+  return (
+    <Suspense fallback={<main className="game-page" />}>
+      <Game />
+    </Suspense>
+  );
+}
+
+function Game() {
+  use(browser("Questions are shuffled with Math.random"));
+
   // Game state
   const [yards, setYards] = useState(0);
   const [ballOn, setBallOn] = useState(DRIVE_START);
   const [touchdowns, setTouchdowns] = useState(0);
   const [drive, setDrive] = useState(1);
-  const [strikes, setStrikes] = useState(0);
   const [correctAnswers, setCorrectAnswers] = useState(0);
-  const [questionIndex, setQuestionIndex] = useState(0);
+  const [gameQuestions, setGameQuestions] = useState(pickQuestions);
   const [questionNumber, setQuestionNumber] = useState(1);
   const [running, setRunning] = useState(false);
   const [gameOver, setGameOver] = useState(false);
@@ -34,7 +61,8 @@ export default function Home() {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lockedRef = useRef(false);
 
-  const currentQuestion = questions[questionIndex];
+  const currentQuestion = gameQuestions[questionNumber - 1];
+  const lastQuestion = questionNumber >= QUESTIONS_PER_GAME;
 
   // Kill the timer if the page unmounts
   useEffect(() => {
@@ -52,12 +80,13 @@ export default function Home() {
     setDrive((previous) => previous + 1);
   }
 
+  // Next question, or the end screen after question 10
   function nextQuestion() {
-    setQuestionIndex(
-      (previous) => (previous + 1) % questions.length
-    );
-
-    setQuestionNumber((previous) => previous + 1);
+    if (lastQuestion) {
+      setGameOver(true);
+    } else {
+      setQuestionNumber((previous) => previous + 1);
+    }
   }
 
   // Ignore case, punctuation and extra spaces when matching names
@@ -120,23 +149,15 @@ export default function Home() {
       }, 1500);
 
     } else {
-      // Wrong answer: add a strike
-      const newStrikes = strikes + 1;
-
-      setStrikes(newStrikes);
+      // Wrong answer: no yards, just move on
       setFeedbackType("incorrect");
 
       setFeedback(
         `Incorrect! "${answer}" was not a valid answer.`
       );
 
-      // 3 strikes and you're out
-      if (newStrikes >= 3) {
-        setGameOver(true);
-      } else {
-        nextQuestion();
-        lockedRef.current = false;
-      }
+      nextQuestion();
+      lockedRef.current = false;
     }
   }
 
@@ -150,9 +171,8 @@ export default function Home() {
     setYards(0);
     setTouchdowns(0);
     startNewDrive();
-    setStrikes(0);
     setCorrectAnswers(0);
-    setQuestionIndex(0);
+    setGameQuestions(pickQuestions());
     setQuestionNumber(1);
     setRunning(false);
     setGameOver(false);
@@ -178,8 +198,9 @@ export default function Home() {
       <Scoreboard
         yards={yards}
         touchdowns={touchdowns}
-        strikes={strikes}
         correctAnswers={correctAnswers}
+        questionNumber={questionNumber}
+        totalQuestions={QUESTIONS_PER_GAME}
       />
 
       <FootballField
@@ -212,7 +233,7 @@ export default function Home() {
         <section className="game-over">
 
           <p className="game-over-label">
-            THREE STRIKES
+            FINAL WHISTLE
           </p>
 
           <h2 className="game-over-title">
@@ -249,7 +270,7 @@ export default function Home() {
               </p>
 
               <p className="final-stat-value">
-                {correctAnswers}
+                {correctAnswers}/{QUESTIONS_PER_GAME}
               </p>
             </div>
 
@@ -297,12 +318,12 @@ export default function Home() {
 
           <div>
             <p className="step-title">
-              03. Survive
+              03. Finish
             </p>
 
             <p className="step-text">
-              Keep answering questions until you
-              receive three strikes.
+              Every game is {QUESTIONS_PER_GAME} questions.
+              A wrong answer just means no yards.
             </p>
           </div>
 
