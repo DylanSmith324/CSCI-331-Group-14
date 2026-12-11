@@ -1,36 +1,70 @@
 
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { Suspense, use, useState, useEffect, useRef } from "react";
+import { browser } from "react-dom";
 import FootballField from "@/components/FootballField";
 import Scoreboard from "@/components/Scoreboard";
 import QuestionCard from "@/components/QuestionCard";
-import { questions } from "@/data/questions";
+import { questions, type Question } from "@/data/questions";
 
+// Every drive starts on our own 20. Their goal line is the 100.
+const DRIVE_START = 20;
+const GOAL_LINE = 100;
+
+// Every game is exactly this many questions, right or wrong
+const QUESTIONS_PER_GAME = 10;
+
+// Random 10 from the pool, no repeats
+function pickQuestions(): Question[] {
+  const pool = [...questions];
+
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+
+  return pool.slice(0, QUESTIONS_PER_GAME);
+}
+
+// The shuffle only happens in the browser, so the game skips the
+// server render (otherwise the two would pick different questions)
 export default function Home() {
+  return (
+    <Suspense fallback={<main className="game-page" />}>
+      <Game />
+    </Suspense>
+  );
+}
+
+function Game() {
+  use(browser("Questions are shuffled with Math.random"));
+
   // Game state
   const [yards, setYards] = useState(0);
-  const [strikes, setStrikes] = useState(0);
+  const [ballOn, setBallOn] = useState(DRIVE_START);
+  const [touchdowns, setTouchdowns] = useState(0);
+  const [drive, setDrive] = useState(1);
   const [correctAnswers, setCorrectAnswers] = useState(0);
-  const [questionIndex, setQuestionIndex] = useState(0);
+  const [gameQuestions, setGameQuestions] = useState(pickQuestions);
   const [questionNumber, setQuestionNumber] = useState(1);
   const [running, setRunning] = useState(false);
   const [gameOver, setGameOver] = useState(false);
 
-  // Answer feedback
+  // Message shown after each answer
   const [feedback, setFeedback] = useState("");
   const [feedbackType, setFeedbackType] = useState<
     "correct" | "incorrect" | "touchdown" | ""
   >("");
 
-  // Animation timer
+  // Run animation timer, plus a lock so a double submit only counts once
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lockedRef = useRef(false);
 
-  // Current trivia question
-  const currentQuestion = questions[questionIndex];
+  const currentQuestion = gameQuestions[questionNumber - 1];
+  const lastQuestion = questionNumber >= QUESTIONS_PER_GAME;
 
-  // Clean up animation timer when leaving the page.
+  // Kill the timer if the page unmounts
   useEffect(() => {
     return () => {
       if (timerRef.current) {
@@ -39,16 +73,23 @@ export default function Home() {
     };
   }, []);
 
-  // Advance to the next question.
-  function nextQuestion() {
-    setQuestionIndex(
-      (previous) => (previous + 1) % questions.length
-    );
-
-    setQuestionNumber((previous) => previous + 1);
+  // Bumping the drive remounts the field (it's the key below),
+  // so it jumps back to the 20 instead of sliding there
+  function startNewDrive() {
+    setBallOn(DRIVE_START);
+    setDrive((previous) => previous + 1);
   }
 
-  // Normalize names for answer comparison.
+  // Next question, or the end screen after question 10
+  function nextQuestion() {
+    if (lastQuestion) {
+      setGameOver(true);
+    } else {
+      setQuestionNumber((previous) => previous + 1);
+    }
+  }
+
+  // Ignore case, punctuation and extra spaces when matching names
   function normalizeName(name: string) {
     return name
       .toLowerCase()
@@ -57,7 +98,7 @@ export default function Home() {
       .trim();
   }
 
-  // Validate the submitted answer.
+  // Check the answer and update the score
   function handleAnswer(answer: string) {
     if (running || gameOver || lockedRef.current) return;
 
@@ -70,59 +111,56 @@ export default function Home() {
     );
 
     if (matchedAnswer) {
-      // Correct answer
+      // Right answer: full gain counts toward yards, then run
       const gain = matchedAnswer.yards;
-      const newYards = yards + gain;
+      const touchdown = ballOn + gain >= GOAL_LINE;
 
-      const previousTouchdowns = Math.floor(yards / 100);
-      const newTouchdowns = Math.floor(newYards / 100);
-
-      setYards(newYards);
+      setYards(yards + gain);
       setCorrectAnswers((previous) => previous + 1);
       setRunning(true);
 
-      // Check whether the player scored a touchdown.
-      if (newTouchdowns > previousTouchdowns) {
+      if (touchdown) {
+        // Run a few yards into the end zone, extra yards don't carry over
+        setBallOn(Math.min(ballOn + gain, GOAL_LINE + 5));
+        setTouchdowns((previous) => previous + 1);
         setFeedbackType("touchdown");
         setFeedback(
           `TOUCHDOWN! ${matchedAnswer.name} earns ${gain} yards!`
         );
       } else {
+        setBallOn(ballOn + gain);
         setFeedbackType("correct");
         setFeedback(
           `Correct! ${matchedAnswer.name} earns ${gain} yards!`
         );
       }
 
-      // Wait for the running animation to finish.
+      // Wait out the 1.5s run before the next question
       timerRef.current = setTimeout(() => {
         setRunning(false);
+
+        // After a TD, new drive from the 20
+        if (touchdown) {
+          startNewDrive();
+        }
+
         nextQuestion();
         lockedRef.current = false;
       }, 1500);
 
     } else {
-      // Incorrect answer
-      const newStrikes = strikes + 1;
-
-      setStrikes(newStrikes);
+      // Wrong answer: no yards, just move on
       setFeedbackType("incorrect");
 
       setFeedback(
         `Incorrect! "${answer}" was not a valid answer.`
       );
 
-      // Three strikes ends the game.
-      if (newStrikes >= 3) {
-        setGameOver(true);
-      } else {
-        nextQuestion();
-        lockedRef.current = false;
-      }
+      nextQuestion();
+      lockedRef.current = false;
     }
   }
 
-  // Restart the game.
   function resetGame() {
     if (timerRef.current) {
       clearTimeout(timerRef.current);
@@ -131,9 +169,10 @@ export default function Home() {
     lockedRef.current = false;
 
     setYards(0);
-    setStrikes(0);
+    setTouchdowns(0);
+    startNewDrive();
     setCorrectAnswers(0);
-    setQuestionIndex(0);
+    setGameQuestions(pickQuestions());
     setQuestionNumber(1);
     setRunning(false);
     setGameOver(false);
@@ -142,75 +181,44 @@ export default function Home() {
   }
 
   return (
-    <main className="min-h-screen max-w-5xl mx-auto p-4 sm:p-6">
+    <main className="game-page">
 
-      {/* Website header */}
-      <header className="text-center mb-8">
+      <header className="game-header">
 
-        <h1 className="text-5xl sm:text-6xl font-black tracking-tight">
-          DEEP<span className="text-green-500">ROUTE</span>
+        <h1 className="game-title">
+          DEEP<span className="game-title-accent">ROUTE</span>
         </h1>
 
-        <p className="text-slate-400 mt-2">
+        <p className="game-tagline">
           How far can your football knowledge take you?
         </p>
 
       </header>
 
-      {/* Game scoreboard */}
       <Scoreboard
         yards={yards}
-        strikes={strikes}
+        touchdowns={touchdowns}
         correctAnswers={correctAnswers}
+        questionNumber={questionNumber}
+        totalQuestions={QUESTIONS_PER_GAME}
       />
 
-      {/* Football field */}
       <FootballField
-        yards={yards}
+        key={`drive-${drive}`}
+        ballOn={ballOn}
         running={running}
       />
 
-      {/* Progress toward the next touchdown */}
-      <div className="mt-4">
-
-        <div className="flex justify-between text-sm mb-2">
-          <span className="text-slate-400">
-            Next Touchdown
-          </span>
-
-          <span className="font-bold text-green-400">
-            {yards % 100} / 100 YDS
-          </span>
-        </div>
-
-        <div className="w-full h-3 bg-slate-800 rounded-full overflow-hidden">
-          <div
-            className="h-full bg-green-500 rounded-full transition-all duration-700"
-            style={{
-              width: `${yards % 100}%`,
-            }}
-          />
-        </div>
-
-      </div>
-
-      {/* Answer feedback */}
       {feedback && (
         <div
           role="status"
-          className={`mt-5 p-4 rounded-xl text-center font-bold ${
-            feedbackType === "correct"
-              ? "bg-green-950 border border-green-600 text-green-400"
-              : feedbackType === "touchdown"
-              ? "bg-yellow-950 border border-yellow-500 text-yellow-400"
-              : "bg-red-950 border border-red-600 text-red-400"
-          }`}
+          className={`feedback feedback-${feedbackType}`}
         >
           {feedback}
         </div>
       )}
 
-      {/* Active game */}
+      {/* Show the question while playing, game over screen after */}
       {!gameOver && (
         <QuestionCard
           key={questionNumber}
@@ -221,49 +229,48 @@ export default function Home() {
         />
       )}
 
-      {/* Game-over screen */}
       {gameOver && (
-        <section className="bg-slate-800 rounded-xl p-8 mt-6 text-center">
+        <section className="game-over">
 
-          <p className="text-red-400 font-bold tracking-widest">
-            THREE STRIKES
+          <p className="game-over-label">
+            FINAL WHISTLE
           </p>
 
-          <h2 className="text-5xl font-black mt-2 mb-3">
+          <h2 className="game-over-title">
             GAME OVER
           </h2>
 
-          <p className="text-slate-400">
+          <p className="muted-text">
             Your final drive
           </p>
 
-          <h3 className="text-7xl font-black text-green-400 mt-3">
+          <h3 className="final-score">
             {yards}
           </h3>
 
-          <p className="text-slate-400 font-bold">
+          <p className="final-score-label">
             TOTAL YARDS
           </p>
 
-          <div className="grid grid-cols-2 gap-4 mt-6">
+          <div className="final-stats">
 
-            <div className="bg-slate-900 rounded-lg p-4">
-              <p className="text-slate-400 text-sm">
+            <div className="final-stat">
+              <p className="final-stat-label">
                 TOUCHDOWNS
               </p>
 
-              <p className="text-3xl font-black">
-                {Math.floor(yards / 100)}
+              <p className="final-stat-value">
+                {touchdowns}
               </p>
             </div>
 
-            <div className="bg-slate-900 rounded-lg p-4">
-              <p className="text-slate-400 text-sm">
+            <div className="final-stat">
+              <p className="final-stat-label">
                 CORRECT ANSWERS
               </p>
 
-              <p className="text-3xl font-black">
-                {correctAnswers}
+              <p className="final-stat-value">
+                {correctAnswers}/{QUESTIONS_PER_GAME}
               </p>
             </div>
 
@@ -271,7 +278,7 @@ export default function Home() {
 
           <button
             onClick={resetGame}
-            className="w-full mt-6 bg-green-600 hover:bg-green-500 rounded-lg p-4 font-bold text-xl"
+            className="play-again-button"
           >
             Play Again
           </button>
@@ -279,44 +286,44 @@ export default function Home() {
         </section>
       )}
 
-      {/* Game instructions */}
-      <section className="mt-8 bg-slate-800/50 rounded-xl p-5">
+      <section className="how-to-play">
 
-        <h2 className="font-bold mb-3">
+        <h2 className="how-to-play-title">
           How to Play
         </h2>
 
-        <div className="grid sm:grid-cols-3 gap-4 text-sm">
+        <div className="how-to-play-steps">
 
           <div>
-            <p className="font-bold text-green-400">
+            <p className="step-title">
               01. Answer
             </p>
 
-            <p className="text-slate-400 mt-1">
+            <p className="step-text">
               Name an NFL player who fits the question.
             </p>
           </div>
 
           <div>
-            <p className="font-bold text-green-400">
+            <p className="step-title">
               02. Advance
             </p>
 
-            <p className="text-slate-400 mt-1">
+            <p className="step-text">
               Obscure players earn more yards.
-              Every 100 yards scores a touchdown.
+              Reach the end zone to score. Each drive
+              starts at your own 20.
             </p>
           </div>
 
           <div>
-            <p className="font-bold text-green-400">
-              03. Survive
+            <p className="step-title">
+              03. Finish
             </p>
 
-            <p className="text-slate-400 mt-1">
-              Keep answering questions until you
-              receive three strikes.
+            <p className="step-text">
+              Every game is {QUESTIONS_PER_GAME} questions.
+              A wrong answer just means no yards.
             </p>
           </div>
 
@@ -324,8 +331,7 @@ export default function Home() {
 
       </section>
 
-      {/* Footer */}
-      <footer className="text-center text-slate-500 mt-8 text-sm">
+      <footer className="game-footer">
         CSCI 331 Final Project | Group 14
       </footer>
 
