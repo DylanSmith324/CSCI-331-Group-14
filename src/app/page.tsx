@@ -1,12 +1,11 @@
 
 "use client";
 
-import { Suspense, use, useState, useEffect, useRef } from "react";
-import { browser } from "react-dom";
+import { useState, useEffect, useRef } from "react";
 import FootballField from "@/components/FootballField";
 import Scoreboard from "@/components/Scoreboard";
 import QuestionCard from "@/components/QuestionCard";
-import { questions, type Question } from "@/data/questions";
+import { getQuestions, checkAnswer, type ApiQuestion } from "@/lib/api";
 
 // Every drive starts on our own 20. Their goal line is the 100.
 const DRIVE_START = 20;
@@ -15,38 +14,17 @@ const GOAL_LINE = 100;
 // Every game is exactly this many questions, right or wrong
 const QUESTIONS_PER_GAME = 10;
 
-// Random 10 from the pool, no repeats
-function pickQuestions(): Question[] {
-  const pool = [...questions];
-
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [pool[i], pool[j]] = [pool[j], pool[i]];
-  }
-
-  return pool.slice(0, QUESTIONS_PER_GAME);
-}
-
-// The shuffle only happens in the browser, so the game skips the
-// server render (otherwise the two would pick different questions)
 export default function Home() {
-  return (
-    <Suspense fallback={<main className="game-page" />}>
-      <Game />
-    </Suspense>
-  );
-}
-
-function Game() {
-  use(browser("Questions are shuffled with Math.random"));
-
   // Game state
   const [yards, setYards] = useState(0);
   const [ballOn, setBallOn] = useState(DRIVE_START);
   const [touchdowns, setTouchdowns] = useState(0);
   const [drive, setDrive] = useState(1);
   const [correctAnswers, setCorrectAnswers] = useState(0);
-  const [gameQuestions, setGameQuestions] = useState(pickQuestions);
+  const [gameQuestions, setGameQuestions] = useState<ApiQuestion[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [checking, setChecking] = useState(false);
+  const [error, setError] = useState("");
   const [questionNumber, setQuestionNumber] = useState(1);
   const [running, setRunning] = useState(false);
   const [gameOver, setGameOver] = useState(false);
@@ -89,26 +67,58 @@ function Game() {
     }
   }
 
-  // Ignore case, punctuation and extra spaces when matching names
-  function normalizeName(name: string) {
-    return name
-      .toLowerCase()
-      .replace(/[.'’\-]/g, "")
-      .replace(/\s+/g, " ")
-      .trim();
+  // Load a fresh set of questions from MariaDB
+  async function loadQuestions() {
+    setLoading(true);
+    setError("");
+
+    try {
+      const questions = await getQuestions(QUESTIONS_PER_GAME);
+
+      if (!Array.isArray(questions) ||
+          questions.length !== QUESTIONS_PER_GAME) {
+        throw new Error("Not enough questions");
+      }
+
+      setGameQuestions(questions);
+    } catch {
+      setError("Unable to load questions. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   }
 
-  // Check the answer and update the score
-  function handleAnswer(answer: string) {
-    if (running || gameOver || lockedRef.current) return;
+  useEffect(() => {
+    void loadQuestions();
+  }, []);
+
+  // Validate the answer using the PHP API
+  async function handleAnswer(answer: string) {
+    if (running || gameOver || lockedRef.current ||
+        !currentQuestion) return;
 
     lockedRef.current = true;
+    setChecking(true);
+    setError("");
 
-    const matchedAnswer = currentQuestion.answers.find(
-      (validAnswer) =>
-        normalizeName(validAnswer.name) ===
-        normalizeName(answer)
-    );
+    let matchedAnswer;
+
+    try {
+      const result = await checkAnswer(
+        currentQuestion.id,
+        answer
+      );
+
+      matchedAnswer = result.correct
+        ? { name: result.player, yards: result.yards }
+        : null;
+    } catch {
+      setError("Unable to check your answer. Please try again.");
+      lockedRef.current = false;
+      return;
+    } finally {
+      setChecking(false);
+    }
 
     if (matchedAnswer) {
       // Right answer: full gain counts toward yards, then run
@@ -172,7 +182,8 @@ function Game() {
     setTouchdowns(0);
     startNewDrive();
     setCorrectAnswers(0);
-    setGameQuestions(pickQuestions());
+    setGameQuestions([]);
+    void loadQuestions();
     setQuestionNumber(1);
     setRunning(false);
     setGameOver(false);
@@ -219,12 +230,30 @@ function Game() {
       )}
 
       {/* Show the question while playing, game over screen after */}
-      {!gameOver && (
+      {loading && (
+        <p role="status">Loading questions...</p>
+      )}
+
+      {error && (
+        <div role="alert">
+          <p>{error}</p>
+          {!currentQuestion && !loading && (
+            <button
+              className="submit-button"
+              onClick={loadQuestions}
+            >
+              Try Again
+            </button>
+          )}
+        </div>
+      )}
+
+      {!gameOver && !loading && currentQuestion && (
         <QuestionCard
           key={questionNumber}
           question={currentQuestion}
           questionNumber={questionNumber}
-          disabled={running}
+          disabled={running || checking}
           onSubmit={handleAnswer}
         />
       )}
@@ -333,6 +362,13 @@ function Game() {
 
       <footer className="game-footer">
         CSCI 331 Final Project | Group 14
+        <p>
+          Data sourced from{" "}
+          <a href="https://github.com/nflverse/nflverse-data">
+            nflverse
+          </a>
+          {" "}(CC BY 4.0; modified for trivia).
+        </p>
       </footer>
 
     </main>
