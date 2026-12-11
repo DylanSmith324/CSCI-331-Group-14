@@ -1,7 +1,9 @@
+import generatedQuestions from "./generated_questions.json";
 
 /*
- * Temporary NFL trivia data.
- * This will eventually be replaced by our NFL database.
+ * NFL trivia question bank.
+ * Combines original questions with questions
+ * automatically generated from the NFLVERSE database.
  */
 
 export interface Answer {
@@ -15,7 +17,7 @@ export interface Question {
   answers: Answer[];
 }
 
-export const questions: Question[] = [
+const originalQuestions: Question[] = [
   {
     id: 1,
     prompt: "Name a quarterback who played for the Denver Broncos.",
@@ -208,12 +210,18 @@ export const questions: Question[] = [
   },
 ];
 
-// Temporary player pool for autocomplete.
-// Includes incorrect answers so the search does not reveal
-// which players are valid for the current question.
+// Combine original and database-generated questions.
+export const questions: Question[] = [
+  ...originalQuestions,
+  ...generatedQuestions,
+];
 
+// Build the autocomplete player pool from all questions.
+// Set removes duplicate player names.
 export const players = Array.from(
-  new Set(questions.flatMap((question) =>
-    question.answers.map((answer) => answer.name)
-  ))
+  new Set(
+    questions.flatMap((question) =>
+      question.answers.map((answer) => answer.name)
+    )
+  )
 ).sort();
