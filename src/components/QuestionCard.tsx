@@ -1,11 +1,10 @@
-
 "use client";
 
-import { useState } from "react";
-import { Question, players } from "@/data/questions";
+import { useState, useEffect } from "react";
+import { searchPlayers, type ApiQuestion } from "@/lib/api";
 
 interface QuestionCardProps {
-  question: Question;
+  question: ApiQuestion;
   questionNumber: number;
   disabled: boolean;
   onSubmit: (answer: string) => void;
@@ -19,40 +18,62 @@ export default function QuestionCard({
 }: QuestionCardProps) {
   const [search, setSearch] = useState("");
   const [selectedPlayer, setSelectedPlayer] = useState("");
+  const [suggestions, setSuggestions] = useState<string[]>([]);
 
-  // Up to 6 name suggestions once you've typed 2+ letters
-  const suggestions =
-    search.trim().length >= 2 && !selectedPlayer
-      ? players
-          .filter((player) =>
-            player.toLowerCase().includes(
-              search.trim().toLowerCase()
-            )
-          )
-          .slice(0, 6)
-      : [];
+  // Search the database after the user stops typing
+  useEffect(() => {
+    if (search.trim().length < 2 || selectedPlayer || disabled) {
+      return;
+    }
+
+    const controller = new AbortController();
+
+    const timer = setTimeout(async () => {
+      try {
+        const results = await searchPlayers(
+          search.trim(),
+          controller.signal
+        );
+
+        if (!controller.signal.aborted) {
+          setSuggestions(results.slice(0, 6));
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setSuggestions([]);
+        }
+      }
+    }, 250);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [search, selectedPlayer, disabled]);
 
   function selectPlayer(player: string) {
     setSearch(player);
     setSelectedPlayer(player);
+    setSuggestions([]);
   }
 
-  // Send the picked suggestion, or whatever was typed
+  // Send the selected suggestion or manually entered name
   function submitAnswer() {
     if (!search.trim() || disabled) return;
 
     onSubmit(selectedPlayer || search.trim());
-
-    setSearch("");
-    setSelectedPlayer("");
   }
 
   return (
     <section className="question-card">
 
-      <p className="question-number">QUESTION {questionNumber}</p>
+      <p className="question-number">
+        QUESTION {questionNumber}
+      </p>
 
-      <h2 className="question-prompt">{question.prompt}</h2>
+      <h2 className="question-prompt">
+        {question.prompt}
+      </h2>
 
       <p className="question-hint">
         The more obscure your answer, the more yards
@@ -77,27 +98,31 @@ export default function QuestionCard({
             onChange={(event) => {
               setSearch(event.target.value);
               setSelectedPlayer("");
+              setSuggestions([]);
             }}
             className="answer-input"
           />
 
-          {/* Suggestions dropdown */}
-          {suggestions.length > 0 && !disabled && (
-            <div className="suggestions">
+          {/* Database player suggestions */}
+          {suggestions.length > 0 &&
+            !disabled &&
+            !selectedPlayer &&
+            search.trim().length >= 2 && (
+              <div className="suggestions">
 
-              {suggestions.map((player) => (
-                <button
-                  key={player}
-                  type="button"
-                  onClick={() => selectPlayer(player)}
-                  className="suggestion-item"
-                >
-                  {player}
-                </button>
-              ))}
+                {suggestions.map((player) => (
+                  <button
+                    key={player}
+                    type="button"
+                    onClick={() => selectPlayer(player)}
+                    className="suggestion-item"
+                  >
+                    {player}
+                  </button>
+                ))}
 
-            </div>
-          )}
+              </div>
+            )}
 
         </div>
 
@@ -106,7 +131,7 @@ export default function QuestionCard({
           disabled={disabled || !search.trim()}
           className="submit-button"
         >
-          {disabled ? "Running..." : "Submit Answer"}
+          {disabled ? "Please wait..." : "Submit Answer"}
         </button>
 
       </form>
